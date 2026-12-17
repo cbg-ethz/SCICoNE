@@ -25,7 +25,11 @@ jobs:
           python-version: '3.13'
 
       - name: Installing Boost
-        run: 'sudo apt-get install -y libboost-all-dev'
+        # Refresh the package index first: the copy baked into the runner image goes
+        # stale, and installing from it then requests versions the mirrors have removed.
+        # Only Boost's headers are needed; libboost-all-dev pulled in every compiled Boost
+        # library and their dependencies (MPI, libevent) for nothing.
+        run: 'sudo apt-get update && sudo apt-get install -y libboost-dev'
 
       - name: Get NLOpt
         run: 'git clone https://github.com/stevengj/nlopt.git'
