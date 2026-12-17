@@ -1,4 +1,4 @@
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 from scicone.scicone import SCICoNE
 from scicone.tree import Tree
