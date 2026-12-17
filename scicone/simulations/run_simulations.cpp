@@ -125,11 +125,16 @@ int main(int argc, char* argv[]) {
     sim.sample_region_sizes(n_bins, min_region_size);
     std::cout << "Done sampling region sizes" << std::endl;
 
-    std::cout << "Sampling counts" << std::endl;
-    sim.simulate_count_matrix(false, nu);
-    std::cout << "Done sampling counts" << std::endl;
+    try {
+        std::cout << "Sampling counts" << std::endl;
+        sim.simulate_count_matrix(false, nu);  // also writes the cell attachments
+        std::cout << "Done sampling counts" << std::endl;
 
-    sim.write_output();
+        sim.write_output();
+    } catch (const std::runtime_error& e) {
+        std::cerr << "Error: " << e.what() << std::endl;
+        return EXIT_FAILURE;
+    }
 
     std::cout<<"Successfully simulated." << std::endl;
 

@@ -6,6 +6,9 @@
 #define SC_DNA_SIMULATION_H
 
 #include <vector>
+#include <fstream>
+#include <stdexcept>
+#include <string>
 #include "Inference.h"
 #include "SingletonRandomGenerator.h"
 
@@ -37,6 +40,21 @@ public:
     vector<int> region_neutral_states;
 
 public:
+    static std::ofstream open_output(const std::string& path)
+    {
+        /*
+         * Opens an output file, and refuses to carry on without it. A file that could not be
+         * opened -- in a working directory that is not writable, say -- used to be skipped
+         * silently, and the run still reported that it had simulated successfully.
+         * */
+        std::ofstream file(path);
+        if (!file.is_open())
+            throw std::runtime_error("could not write " + path +
+                                     ": the simulation writes its outputs to the working directory, "
+                                     "which must be writable");
+        return file;
+    }
+
     // constructor
     Simulation(int n_regions, int n_bins, int n_nodes, int n_cells, int n_reads, int max_region_size, int ploidy, int max_regions_per_node, vector<int> region_neutral_states)
             : n_regions(n_regions),
@@ -221,7 +239,7 @@ public:
         assert(validation_sum == D_regions[0][1]);
 
         // write the cell attachments
-        std::ofstream cell_node_ids_file("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_cell_node_ids.tsv");
+        std::ofstream cell_node_ids_file = open_output("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_cell_node_ids.tsv");
 
         // create a hashmap of nodes for constant access by id
         unordered_map<uint64_t , Node*> hash_map;
@@ -248,11 +266,11 @@ public:
          * */
 
         // write the region sizes
-        std::ofstream region_sizes_file("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_region_sizes.txt");
+        std::ofstream region_sizes_file = open_output("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_region_sizes.txt");
         for (const auto &e : this->region_sizes) region_sizes_file << e << "\n";
 
         // write the ground truth
-        std::ofstream ground_truth_file("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_ground_truth.csv");
+        std::ofstream ground_truth_file = open_output("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_ground_truth.csv");
         for (auto const &v1: this->ground_truth_bins) {
             for (size_t i = 0; i < v1.size(); i++)
             {
@@ -265,7 +283,7 @@ public:
         }
 
         // write the D matrix
-        std::ofstream D_mat_file("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_d_mat.csv");
+        std::ofstream D_mat_file = open_output("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_d_mat.csv");
         for (auto const &v1: this->D) {
             for (size_t i = 0; i < v1.size(); i++)
             {
@@ -278,7 +296,7 @@ public:
         }
 
         // write the tree that generated the data
-        std::ofstream tree_file("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_tree.txt");
+        std::ofstream tree_file = open_output("./"+ to_string(n_nodes)+ "nodes_" + to_string(n_regions) + "regions_" + to_string(n_reads) + "reads_"+f_name_posfix+"_tree.txt");
         tree_file << this->tree;
 
     }
