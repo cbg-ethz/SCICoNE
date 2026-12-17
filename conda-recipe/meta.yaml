@@ -7,7 +7,7 @@ package:
 
 source:
   url: https://github.com/cbg-ethz/SCICoNE/archive/refs/tags/v{{ version }}.tar.gz
-  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  sha256: c99ad6304b3714e6adb9634ae052b7c5e457561f459f11d1148fa975e206ce93
 
 build:
   number: 0
