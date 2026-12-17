@@ -3,7 +3,6 @@ import pandas as pd
 from scipy.cluster.hierarchy import ward, leaves_list
 from scipy.spatial.distance import pdist
 from copy import deepcopy
-from pybiomart import Server
 import subprocess
 
 def filter_bins(counts, thres=3):
@@ -182,6 +181,13 @@ def get_bin_gene_region_df(
         :param excluded_bins: list of excluded bins
         :return: DataFrame of (gene, chr, region, filtered_bin)
     """
+
+    # Imported here rather than at module level: importing pybiomart installs a requests
+    # cache that creates a SQLite database in the current working directory, which made
+    # `import scicone` itself fail in a directory that is not writable, and left a
+    # .pybiomart.sqlite file behind in every other one -- though this, its only use,
+    # asks for no cache anyway (use_cache=False).
+    from pybiomart import Server
 
     # Pull genome annotations using pybiomart
     server = Server("www.ensembl.org", use_cache=False)
