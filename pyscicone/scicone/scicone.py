@@ -139,53 +139,40 @@ class SCICoNE(object):
         if verbosity < 1:
             verbosity = 1
 
-        output_path = os.path.join(self.output_path, f"{self.postfix}_simulation")
+        output_path = os.path.abspath(os.path.join(self.output_path, f"{self.postfix}_simulation"))
 
         if os.path.exists(output_path):
             shutil.rmtree(output_path)
         os.mkdir(output_path)
-        cwd = os.getcwd()
 
         region_neutral_states_file = ""
         if region_neutral_states is not None:
             # Use provided region_neutral_states instead of assuming the same state for all regions
-            region_neutral_states_file = f"{self.postfix}_pre_region_neutral_states_file.txt"
+            region_neutral_states_file = os.path.join(output_path, f"{self.postfix}_pre_region_neutral_states_file.txt")
             np.savetxt(region_neutral_states_file, region_neutral_states, delimiter=',')
 
-        done = False
-        while not done:
-            try:
-                cmd = [self.simulation_binary, f"--n_cells={n_cells}", f"--n_nodes={n_nodes}",\
-                    f"--n_regions={n_regions}", f"--n_bins={n_bins}", f"--n_reads={n_reads}", f"--nu={nu}",\
-                    f"--min_reg_size={min_reg_size}", f"--max_regions_per_node={max_regions_per_node}",\
-                    f"--ploidy={ploidy}", f"--verbosity={verbosity}", f"--postfix={self.postfix}",\
-                    f"--region_neutral_states_file={region_neutral_states_file}", f"--seed={seed}"]
-                if self.verbose:
-                    print(' '.join(cmd))
-                cmd_output = subprocess.run(cmd)
-            except subprocess.SubprocessError as e:
-                print("SubprocessError: ", e.returncode, e.output, e.stdout, e.stderr)
+        # The binary writes its outputs to its working directory, so run it inside output_path,
+        # which was just created and is therefore writable. It used to run in the caller's working
+        # directory, with the outputs moved over afterwards in a loop that re-ran the simulation,
+        # with the same seed, whenever a move failed. That never terminated when the working
+        # directory was not writable (the binary could write nothing) or when output_path was on
+        # another filesystem (os.rename cannot cross one): both are common in containers.
+        cmd = [self.simulation_binary, f"--n_cells={n_cells}", f"--n_nodes={n_nodes}",\
+            f"--n_regions={n_regions}", f"--n_bins={n_bins}", f"--n_reads={n_reads}", f"--nu={nu}",\
+            f"--min_reg_size={min_reg_size}", f"--max_regions_per_node={max_regions_per_node}",\
+            f"--ploidy={ploidy}", f"--verbosity={verbosity}", f"--postfix={self.postfix}",\
+            f"--region_neutral_states_file={region_neutral_states_file}", f"--seed={seed}"]
+        if self.verbose:
+            print(' '.join(cmd))
+        cmd_output = subprocess.run(cmd, cwd=output_path)
 
-            # The binary generates 4 files: *_d_mat.csv, *_ground_truth.csv, *_region_sizes.txt and *_tree.txt.
-            # We read each one of these files into np.array, np.array, np.array and Tree structures, respectively,
-            # and output a dictionary with keys "d_mat", "ground_truth", "region_sizes" and "tree".
-            d_mat_file = f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_d_mat.csv"
-            ground_truth_file = f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_ground_truth.csv"
-            region_sizes_file = f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_region_sizes.txt"
-            tree_file = f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_tree.txt"
-            cell_node_ids_file = f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_cell_node_ids.tsv"
-
-            try:
-                # Move to output directory
-                cwd = os.getcwd()
-                os.rename(os.path.join(cwd, d_mat_file), os.path.join(output_path, d_mat_file))
-                os.rename(os.path.join(cwd, ground_truth_file), os.path.join(output_path, ground_truth_file))
-                os.rename(os.path.join(cwd, region_sizes_file), os.path.join(output_path, region_sizes_file))
-                os.rename(os.path.join(cwd, tree_file), os.path.join(output_path, tree_file))
-                os.rename(os.path.join(cwd, cell_node_ids_file), os.path.join(output_path, cell_node_ids_file))
-                done = True
-            except OSError as e:
-                pass
+        prefix = f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}"
+        outputs = [f"{prefix}_{name}" for name in ("d_mat.csv", "ground_truth.csv", "region_sizes.txt", "tree.txt", "cell_node_ids.tsv")]
+        missing = [name for name in outputs if not os.path.isfile(os.path.join(output_path, name))]
+        if cmd_output.returncode != 0 or missing:
+            raise RuntimeError(f"The simulation failed (exit code {cmd_output.returncode})"
+                               + (f"; missing outputs in {output_path}: {', '.join(missing)}" if missing else "")
+                               + ". Its output is printed above.")
 
         d_mat_file = os.path.join(output_path, f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_d_mat.csv")
         ground_truth_file = os.path.join(output_path, f"{n_nodes}nodes_{n_regions}regions_{n_reads}reads_{self.postfix}_ground_truth.csv")
